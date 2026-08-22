@@ -50,10 +50,32 @@ func handleClient(conn net.Conn) {
 		accept := generateAcceptKey(request.Headers["sec-websocket-key"])
 		response = buildHandshakeResponse(accept)
 		fmt.Println("websocket connection")
+		conn.Write([]byte(response))
+
+		for {
+			frame, err := readFrame(reader)
+
+			if err != nil {
+				if err == io.EOF {
+					fmt.Println("client disconnected")
+					return
+				}
+
+				fmt.Println("Frame error:", err)
+				return
+			}
+
+			fmt.Printf(
+				"FIN=%v Opcode=%d Masked=%v Length=%d Payload=%q\n",
+				frame.FIN,
+				frame.Opcode,
+				frame.Masked,
+				frame.PayloadLength,
+				frame.Payload,
+			)
+		}
 	} else {
-		response = "HTTP/1.1 200 ok\r\nCONTENT-TYPE:text/plain\r\n\r\n"
+		response = "HTTP/1.1 400 ok\r\nCONTENT-TYPE:text/plain\r\n\r\nInvalid request\r\n"
+		conn.Write([]byte(response))
 	}
-
-	conn.Write([]byte(response))
-
 }
